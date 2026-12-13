@@ -1,0 +1,70 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "asd-e8-cloud-compliance"
+version = "0.1.0"
+description = "Automated AWS and Azure compliance checks against the ASD Essential Eight and ACSC Information Security Manual (ISM) cloud controls."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Apache-2.0" }
+authors = [
+    { name = "asd-e8-cloud-compliance contributors" },
+]
+keywords = [
+    "asd",
+    "essential-eight",
+    "ism",
+    "acsc",
+    "aws",
+    "azure",
+    "terraform",
+    "compliance",
+    "security",
+    "devsecops",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: System Administrators",
+    "Topic :: Security",
+    "Topic :: System :: Systems Administration",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+
+[project.optional-dependencies]
+live = [
+    "boto3>=1.28",
+    "azure-identity>=1.15",
+    "azure-mgmt-network>=25.0",
+    "azure-mgmt-storage>=21.0",
+    "azure-mgmt-keyvault>=10.2",
+    "azure-mgmt-resource>=23.0",
+    "azure-mgmt-monitor>=6.0",
+    "azure-mgmt-sql>=4.0",
+]
+dev = [
+    "pytest>=7.4",
+    "pytest-cov>=4.1",
+]
+
+[project.scripts]
+asde8 = "asde8.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/MichaelZhuang521/asd-e8-cloud-compliance"
+Documentation = "https://github.com/MichaelZhuang521/asd-e8-cloud-compliance#readme"
+Source = "https://github.com/MichaelZhuang521/asd-e8-cloud-compliance"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
