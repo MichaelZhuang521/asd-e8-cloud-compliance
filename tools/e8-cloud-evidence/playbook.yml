@@ -1,0 +1,10 @@
+- name: Collect Essential Eight evidence
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Build local report
+      ansible.builtin.command:
+        argv: "{{ [ansible_playbook_python, playbook_dir + '/e8.py'] + (['--live', config] if config is defined else ['--demo']) }}"
+        chdir: "{{ playbook_dir }}"
+      changed_when: true

@@ -1,0 +1,9 @@
+编号,Essential Eight 策略,ASD Essential Eight 评估重点（摘要）,AWS Config 证据示例,Azure Policy 证据示例,人工复核
+E1,Application control 应用控制,仅允许运行批准的代码,需补充终端证据,需补充应用控制执行日志,抽查脚本和可执行文件的放行规则及例外审批
+E2,Patch applications 应用补丁,按风险及时更新应用,需补充应用补丁记录,需补充应用补丁记录,核查浏览器和办公软件版本及修复时限
+E3,Configure Microsoft Office macro settings 宏设置,限制互联网来源的宏和用户修改设置,需补充 Office 策略,需补充 Intune 或组策略,核查例外人员及宏来源
+E4,User application hardening 用户应用加固,限制浏览器和办公应用的高风险功能,需补充终端配置,需补充终端配置,抽查浏览器策略及用户能否绕过限制
+E5,Restrict administrative privileges 限制管理权限,按职责授权并定期复核,IAM_POLICY_NO_STATEMENTS_WITH_ADMIN_ACCESS,订阅所有者数量限制策略,复核特权账号隔离和授权期限
+E6,Patch operating systems 操作系统补丁,及时更新系统并淘汰停止支持的版本,EC2_MANAGEDINSTANCE_PATCH_COMPLIANCE_STATUS_CHECK,系统更新安装策略,核对补丁基线覆盖范围和完成时间
+E7,Multi-factor authentication 多因素认证,对适用服务与账号实施多因素认证,ROOT_ACCOUNT_MFA_ENABLED,需补充 Entra 登录和条件访问证据,核查普通用户与管理员及认证强度
+E8,Regular backups 定期备份,按业务需要备份并验证恢复能力,EC2_RESOURCES_PROTECTED_BY_BACKUP,虚拟机启用 Azure Backup,复核备份隔离及最近恢复演练记录
