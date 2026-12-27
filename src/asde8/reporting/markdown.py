@@ -26,6 +26,8 @@ def render_markdown(summary: ScanSummary, findings: List[Finding]) -> str:
         f"| Errored | {summary.errored} |"
     )
     lines.append("")
+    if summary.input_format == "terraform_config_json":
+        lines.extend(["> Unevaluated Terraform configuration JSON: limited source checks, not compliance assurance.", ""])
     lines.append("## Findings")
     lines.append("")
     lines.append("| Severity | Rule | Resource | Message | Frameworks |")

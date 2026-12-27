@@ -22,7 +22,7 @@ def _add_scan_parser(subparsers) -> None:
     p = subparsers.add_parser("scan", help="Run compliance checks")
     p.add_argument("--engine", choices=["static", "live"], default="static", help="Scan engine (default: static)")
     p.add_argument("--cloud", choices=["aws", "azure", "all"], default="all", help="Cloud(s) to scan (default: all)")
-    p.add_argument("--input", help="Terraform plan/state JSON, a .tf file, or a directory (static engine)")
+    p.add_argument("--input", help="Terraform plan/state or configuration JSON, a .tf file, or a directory (static engine)")
     p.add_argument("--profile", help="AWS profile (live engine)")
     p.add_argument("--region", help="AWS region (live engine)")
     p.add_argument("--subscription-id", help="Azure subscription id (live engine)")
@@ -65,6 +65,7 @@ def _cmd_scan(args) -> int:
     all_findings = []
     rules_evaluated = 0
     resources_seen = 0
+    input_format = ""
 
     if args.engine == "static":
         if not args.input:
@@ -72,10 +73,15 @@ def _cmd_scan(args) -> int:
             return 2
         try:
             resources = load_static(args.input)
-        except ScanError as exc:
+        except (ScanError, OSError, UnicodeError) as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 2
         cloud_filter = None if args.cloud == "all" else args.cloud
+        resources = [r for r in resources if r.cloud in ("aws", "azure") and
+                     (cloud_filter is None or r.cloud == cloud_filter)]
+        if not resources:
+            print("error: no recognized resource declarations for the selected cloud; scan not performed", file=sys.stderr)
+            return 2
         result = scanner.scan(
             resources,
             cloud=cloud_filter,
@@ -86,6 +92,7 @@ def _cmd_scan(args) -> int:
         all_findings.extend(result.findings)
         rules_evaluated = result.rules_evaluated
         resources_seen = result.resources_seen
+        input_format = result.input_format
     else:
         clouds: List[str] = ["aws", "azure"] if args.cloud == "all" else [args.cloud]
         for cloud in clouds:
@@ -119,6 +126,7 @@ def _cmd_scan(args) -> int:
         cloud=args.cloud,
         resources_seen=resources_seen,
         rules_evaluated=rules_evaluated,
+        input_format=input_format,
     )
     for f in all_findings:
         combined.total += 1
@@ -141,6 +149,9 @@ def _cmd_scan(args) -> int:
         print(output)
 
     if args.fail_on:
+        if input_format == "terraform_config_json" and (combined.errored or not (combined.passed or combined.failed)):
+            print("error: source check errors or no conclusive configuration JSON checks; use an evaluated plan/state", file=sys.stderr)
+            return 2
         threshold = severity_rank(Severity(args.fail_on))
         failures = [f for f in all_findings if f.status.value == "fail" and severity_rank(f.severity) <= threshold]
         if failures:

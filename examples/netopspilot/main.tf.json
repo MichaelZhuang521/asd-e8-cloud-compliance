@@ -1,0 +1,332 @@
+{
+  "terraform": {
+    "required_version": ">= 1.6.0",
+    "required_providers": {
+      "aws": {
+        "source": "hashicorp/aws",
+        "version": "= 6.75.0"
+      }
+    }
+  },
+  "provider": {
+    "aws": {
+      "region": "ap-southeast-2",
+      "allowed_account_ids": [
+        "000000000000"
+      ],
+      "default_tags": [
+        {
+          "tags": {
+            "ManagedBy": "NetOpsPilot",
+            "Project": "pilotpolicy"
+          }
+        }
+      ]
+    }
+  },
+  "resource": {
+    "aws_vpc": {
+      "main": {
+        "cidr_block": "10.50.0.0/16",
+        "enable_dns_support": true,
+        "enable_dns_hostnames": true,
+        "assign_generated_ipv6_cidr_block": false,
+        "tags": {
+          "Name": "pilotpolicy"
+        }
+      }
+    },
+    "aws_internet_gateway": {
+      "main": {
+        "vpc_id": "${aws_vpc.main.id}"
+      }
+    },
+    "aws_subnet": {
+      "edge_a": {
+        "vpc_id": "${aws_vpc.main.id}",
+        "cidr_block": "10.50.0.0/24",
+        "availability_zone": "ap-southeast-2a",
+        "map_public_ip_on_launch": false,
+        "tags": {
+          "Name": "pilotpolicy-edge_a"
+        }
+      },
+      "edge_b": {
+        "vpc_id": "${aws_vpc.main.id}",
+        "cidr_block": "10.50.1.0/24",
+        "availability_zone": "ap-southeast-2b",
+        "map_public_ip_on_launch": false,
+        "tags": {
+          "Name": "pilotpolicy-edge_b"
+        }
+      },
+      "app_a": {
+        "vpc_id": "${aws_vpc.main.id}",
+        "cidr_block": "10.50.4.0/24",
+        "availability_zone": "ap-southeast-2a",
+        "map_public_ip_on_launch": false,
+        "tags": {
+          "Name": "pilotpolicy-app_a"
+        }
+      },
+      "app_b": {
+        "vpc_id": "${aws_vpc.main.id}",
+        "cidr_block": "10.50.5.0/24",
+        "availability_zone": "ap-southeast-2b",
+        "map_public_ip_on_launch": false,
+        "tags": {
+          "Name": "pilotpolicy-app_b"
+        }
+      },
+      "data_a": {
+        "vpc_id": "${aws_vpc.main.id}",
+        "cidr_block": "10.50.8.0/24",
+        "availability_zone": "ap-southeast-2a",
+        "map_public_ip_on_launch": false,
+        "tags": {
+          "Name": "pilotpolicy-data_a"
+        }
+      },
+      "data_b": {
+        "vpc_id": "${aws_vpc.main.id}",
+        "cidr_block": "10.50.9.0/24",
+        "availability_zone": "ap-southeast-2b",
+        "map_public_ip_on_launch": false,
+        "tags": {
+          "Name": "pilotpolicy-data_b"
+        }
+      }
+    },
+    "aws_route_table": {
+      "edge_a": {
+        "vpc_id": "${aws_vpc.main.id}",
+        "tags": {
+          "Name": "pilotpolicy-edge_a"
+        }
+      },
+      "edge_b": {
+        "vpc_id": "${aws_vpc.main.id}",
+        "tags": {
+          "Name": "pilotpolicy-edge_b"
+        }
+      },
+      "app_a": {
+        "vpc_id": "${aws_vpc.main.id}",
+        "tags": {
+          "Name": "pilotpolicy-app_a"
+        }
+      },
+      "app_b": {
+        "vpc_id": "${aws_vpc.main.id}",
+        "tags": {
+          "Name": "pilotpolicy-app_b"
+        }
+      },
+      "data_a": {
+        "vpc_id": "${aws_vpc.main.id}",
+        "tags": {
+          "Name": "pilotpolicy-data_a"
+        }
+      },
+      "data_b": {
+        "vpc_id": "${aws_vpc.main.id}",
+        "tags": {
+          "Name": "pilotpolicy-data_b"
+        }
+      }
+    },
+    "aws_route_table_association": {
+      "edge_a": {
+        "subnet_id": "${aws_subnet.edge_a.id}",
+        "route_table_id": "${aws_route_table.edge_a.id}"
+      },
+      "edge_b": {
+        "subnet_id": "${aws_subnet.edge_b.id}",
+        "route_table_id": "${aws_route_table.edge_b.id}"
+      },
+      "app_a": {
+        "subnet_id": "${aws_subnet.app_a.id}",
+        "route_table_id": "${aws_route_table.app_a.id}"
+      },
+      "app_b": {
+        "subnet_id": "${aws_subnet.app_b.id}",
+        "route_table_id": "${aws_route_table.app_b.id}"
+      },
+      "data_a": {
+        "subnet_id": "${aws_subnet.data_a.id}",
+        "route_table_id": "${aws_route_table.data_a.id}"
+      },
+      "data_b": {
+        "subnet_id": "${aws_subnet.data_b.id}",
+        "route_table_id": "${aws_route_table.data_b.id}"
+      }
+    },
+    "aws_route": {
+      "edge_a_public": {
+        "route_table_id": "${aws_route_table.edge_a.id}",
+        "destination_cidr_block": "0.0.0.0/0",
+        "gateway_id": "${aws_internet_gateway.main.id}"
+      },
+      "edge_b_public": {
+        "route_table_id": "${aws_route_table.edge_b.id}",
+        "destination_cidr_block": "0.0.0.0/0",
+        "gateway_id": "${aws_internet_gateway.main.id}"
+      },
+      "app_a_vpn": {
+        "route_table_id": "${aws_route_table.app_a.id}",
+        "destination_cidr_block": "10.1.0.0/16",
+        "transit_gateway_id": "${aws_ec2_transit_gateway.main.id}",
+        "depends_on": [
+          "aws_ec2_transit_gateway_vpc_attachment.main"
+        ]
+      },
+      "app_b_vpn": {
+        "route_table_id": "${aws_route_table.app_b.id}",
+        "destination_cidr_block": "10.1.0.0/16",
+        "transit_gateway_id": "${aws_ec2_transit_gateway.main.id}",
+        "depends_on": [
+          "aws_ec2_transit_gateway_vpc_attachment.main"
+        ]
+      }
+    },
+    "aws_vpc_endpoint": {
+      "s3": {
+        "vpc_id": "${aws_vpc.main.id}",
+        "service_name": "com.amazonaws.ap-southeast-2.s3",
+        "vpc_endpoint_type": "Gateway",
+        "route_table_ids": [
+          "${aws_route_table.app_a.id}",
+          "${aws_route_table.app_b.id}"
+        ]
+      }
+    },
+    "aws_ec2_transit_gateway": {
+      "main": {
+        "amazon_side_asn": 64512,
+        "auto_accept_shared_attachments": "disable",
+        "default_route_table_association": "disable",
+        "default_route_table_propagation": "disable"
+      }
+    },
+    "aws_ec2_transit_gateway_vpc_attachment": {
+      "main": {
+        "vpc_id": "${aws_vpc.main.id}",
+        "transit_gateway_id": "${aws_ec2_transit_gateway.main.id}",
+        "subnet_ids": [
+          "${aws_subnet.app_a.id}",
+          "${aws_subnet.app_b.id}"
+        ],
+        "transit_gateway_default_route_table_association": false,
+        "transit_gateway_default_route_table_propagation": false
+      }
+    },
+    "aws_customer_gateway": {
+      "main": {
+        "bgp_asn": 65001,
+        "ip_address": "192.0.2.10",
+        "type": "ipsec.1"
+      }
+    },
+    "aws_vpn_connection": {
+      "main": {
+        "customer_gateway_id": "${aws_customer_gateway.main.id}",
+        "transit_gateway_id": "${aws_ec2_transit_gateway.main.id}",
+        "type": "ipsec.1",
+        "static_routes_only": false
+      }
+    },
+    "aws_ec2_transit_gateway_route_table": {
+      "workload": {
+        "transit_gateway_id": "${aws_ec2_transit_gateway.main.id}",
+        "tags": {
+          "Name": "pilotpolicy-workload"
+        }
+      },
+      "onprem": {
+        "transit_gateway_id": "${aws_ec2_transit_gateway.main.id}",
+        "tags": {
+          "Name": "pilotpolicy-onprem"
+        }
+      }
+    },
+    "aws_ec2_transit_gateway_route_table_association": {
+      "workload": {
+        "transit_gateway_attachment_id": "${aws_ec2_transit_gateway_vpc_attachment.main.id}",
+        "transit_gateway_route_table_id": "${aws_ec2_transit_gateway_route_table.workload.id}"
+      },
+      "onprem": {
+        "transit_gateway_attachment_id": "${aws_vpn_connection.main.transit_gateway_attachment_id}",
+        "transit_gateway_route_table_id": "${aws_ec2_transit_gateway_route_table.onprem.id}"
+      }
+    },
+    "aws_ec2_transit_gateway_route_table_propagation": {
+      "vpc_to_onprem": {
+        "transit_gateway_attachment_id": "${aws_ec2_transit_gateway_vpc_attachment.main.id}",
+        "transit_gateway_route_table_id": "${aws_ec2_transit_gateway_route_table.onprem.id}"
+      }
+    },
+    "aws_ec2_transit_gateway_route": {
+      "remote": {
+        "destination_cidr_block": "10.1.0.0/16",
+        "transit_gateway_attachment_id": "${aws_vpn_connection.main.transit_gateway_attachment_id}",
+        "transit_gateway_route_table_id": "${aws_ec2_transit_gateway_route_table.workload.id}"
+      },
+      "deny_10_1_128_0_17": {
+        "destination_cidr_block": "10.1.128.0/17",
+        "blackhole": true,
+        "transit_gateway_route_table_id": "${aws_ec2_transit_gateway_route_table.workload.id}"
+      }
+    },
+    "aws_s3_bucket": {
+      "logs": {
+        "bucket_prefix": "pilotpolicy-flows-",
+        "force_destroy": false
+      }
+    },
+    "aws_s3_bucket_public_access_block": {
+      "main": {
+        "bucket": "${aws_s3_bucket.logs.id}",
+        "block_public_acls": true,
+        "block_public_policy": true,
+        "ignore_public_acls": true,
+        "restrict_public_buckets": true
+      }
+    },
+    "aws_flow_log": {
+      "main": {
+        "vpc_id": "${aws_vpc.main.id}",
+        "traffic_type": "ALL",
+        "log_destination_type": "s3",
+        "log_destination": "${aws_s3_bucket.logs.arn}",
+        "depends_on": [
+          "aws_s3_bucket_public_access_block.main"
+        ]
+      }
+    }
+  },
+  "output": {
+    "vpc_id": {
+      "value": "${aws_vpc.main.id}"
+    },
+    "subnets": {
+      "value": {
+        "edge_a": "${aws_subnet.edge_a.id}",
+        "edge_b": "${aws_subnet.edge_b.id}",
+        "app_a": "${aws_subnet.app_a.id}",
+        "app_b": "${aws_subnet.app_b.id}",
+        "data_a": "${aws_subnet.data_a.id}",
+        "data_b": "${aws_subnet.data_b.id}"
+      }
+    },
+    "route_tables": {
+      "value": {
+        "edge_a": "${aws_route_table.edge_a.id}",
+        "edge_b": "${aws_route_table.edge_b.id}",
+        "app_a": "${aws_route_table.app_a.id}",
+        "app_b": "${aws_route_table.app_b.id}",
+        "data_a": "${aws_route_table.data_a.id}",
+        "data_b": "${aws_route_table.data_b.id}"
+      }
+    }
+  }
+}

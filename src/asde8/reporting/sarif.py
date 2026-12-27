@@ -59,6 +59,8 @@ def render_sarif(summary: ScanSummary, findings: List[Finding]) -> str:
                     }
                 },
                 "results": results,
+                **({"properties": {"inputFormat": summary.input_format, "summary": summary.to_dict()}}
+                   if summary.input_format else {}),
             }
         ],
     }

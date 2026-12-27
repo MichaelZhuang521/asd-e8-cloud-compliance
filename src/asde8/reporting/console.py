@@ -31,6 +31,9 @@ def render_console(summary: ScanSummary, findings: List[Finding]) -> str:
     )
     lines.append("")
 
+    if summary.input_format == "terraform_config_json":
+        lines.extend(["Input: unevaluated Terraform configuration JSON (limited source checks; not compliance assurance)", ""])
+
     failed = [f for f in findings if f.status is Status.FAIL]
     errored = [f for f in findings if f.status is Status.ERROR]
     skipped = [f for f in findings if f.status is Status.SKIP]

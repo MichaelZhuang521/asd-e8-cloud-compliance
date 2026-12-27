@@ -7,7 +7,9 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Python 3.9 predates the Ubuntu 26.04 runner image. Keep its
+    # compatibility test on a runner with an available setup-python build.
+    runs-on: ${{ matrix.python-version == '3.9' && 'ubuntu-22.04' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -46,3 +48,7 @@ jobs:
             echo "expected failures but the scan passed"; exit 1
           fi
 
+      - name: Scan NetOpsPilot source JSON fixture
+        run: |
+          asde8 scan --engine static --cloud aws --input examples/netopspilot --fail-on high --format json > /tmp/netopspilot-scan.json
+          python -c 'import json; s=json.load(open("/tmp/netopspilot-scan.json"))["summary"]; assert s["input_format"]=="terraform_config_json" and s["resources_seen"]==39 and s["passed"]==2 and s["skipped"]==11 and s["errored"]==0'

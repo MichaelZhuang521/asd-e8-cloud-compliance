@@ -86,6 +86,7 @@ class Resource:
     name: str
     address: str
     attributes: Dict[str, Any] = field(default_factory=dict)
+    source_format: str = ""  # Unevaluated source config is distinct from plan/state.
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -152,6 +153,7 @@ class ScanSummary:
     skipped: int = 0
     errored: int = 0
     by_severity: Dict[str, int] = field(default_factory=dict)
+    input_format: str = ""
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)

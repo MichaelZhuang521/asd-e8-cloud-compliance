@@ -24,6 +24,7 @@ class ScanResult:
     findings: List[Finding] = field(default_factory=list)
     rules_evaluated: int = 0
     resources_seen: int = 0
+    input_format: str = ""
 
 
 class Scanner:
@@ -47,11 +48,19 @@ class Scanner:
             rule_ids=rule_ids,
             skip_ids=skip_ids,
         )
+        source_config = any(r.source_format == "terraform_config_json" for r in resources)
+        if source_config and (engine != "static" or any(r.source_format != "terraform_config_json" for r in resources)):
+            raise ScanError("configuration JSON cannot be mixed with evaluated resources")
         ctx = RuleContext(resources)
         findings: List[Finding] = []
         for rule in rules:
             try:
-                for finding in rule.evaluate(ctx):
+                if source_config:
+                    from .config_review import evaluate_config_rule
+                    evaluated = evaluate_config_rule(rule, ctx)
+                else:
+                    evaluated = rule.evaluate(ctx)
+                for finding in evaluated:
                     finding.engine = engine
                     findings.append(finding)
             except Exception as exc:  # keep one bad rule from failing the scan
@@ -75,6 +84,7 @@ class Scanner:
             findings=findings,
             rules_evaluated=len(rules),
             resources_seen=len(ctx),
+            input_format="terraform_config_json" if source_config else "",
         )
 
     @staticmethod
@@ -82,6 +92,7 @@ class Scanner:
         summary = ScanSummary(engine=engine, cloud=cloud or "all")
         summary.rules_evaluated = result.rules_evaluated
         summary.resources_seen = result.resources_seen
+        summary.input_format = result.input_format
         for f in result.findings:
             summary.total += 1
             if f.status is Status.PASS:

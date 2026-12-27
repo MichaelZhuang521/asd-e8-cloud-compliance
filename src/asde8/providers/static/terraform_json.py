@@ -7,6 +7,7 @@ from typing import Any, Dict, List, Set
 
 from .. import cloud_from_type
 from ...models import Resource
+from .config_json import load_config_json
 
 
 def _walk_module(module: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -23,12 +24,29 @@ def _walk_module(module: Dict[str, Any]) -> List[Dict[str, Any]]:
 
 
 def load_terraform_json(text: str) -> List[Resource]:
-    """Parse a Terraform plan/state JSON document."""
+    """Parse Terraform plan/state JSON or narrow source configuration JSON."""
+
+    def unique(pairs):
+        result = {}
+        for key, value in pairs:
+            if key in result:
+                raise ValueError("Duplicate key in Terraform JSON")
+            result[key] = value
+        return result
 
     try:
-        data = json.loads(text)
+        data = json.loads(text, object_pairs_hook=unique)
     except json.JSONDecodeError as exc:
         raise ValueError(f"input is not valid JSON: {exc}") from exc
+
+    if not isinstance(data, dict):
+        raise ValueError("Expected a Terraform JSON object")
+    if "resource" in data:
+        if any(k in data for k in ("values", "planned_values", "resource_changes")):
+            raise ValueError("Ambiguous Terraform JSON source and plan/state containers")
+        return load_config_json(data)
+    if not any(k in data for k in ("values", "planned_values", "resource_changes")):
+        raise ValueError("Unsupported Terraform JSON; expected source resource blocks or plan/state containers")
 
     resources: List[Resource] = []
     seen: Set[str] = set()
