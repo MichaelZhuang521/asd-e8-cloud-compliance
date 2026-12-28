@@ -203,11 +203,11 @@ Only three existing rules have conservative configuration JSON checks:
 |---|---|
 | `aws-vpc-001` | Exact symbolic VPC ID reference and literal `ALL` traffic type |
 | `aws-s3-002` | Exact bucket reference and four explicit boolean protection flags |
-| `aws-sg-003` | Standalone ingress declaration, literal IPv4/IPv6 CIDRs, supported protocol and port range |
+| `aws-sg-003` | Legacy `aws_security_group_rule` ingress or modern `aws_vpc_security_group_ingress_rule`: literal IPv4/IPv6 CIDRs, supported protocol and port range |
 
 These are not assertions of effective permissions or live resources.
-Unknown expressions, unsupported checks (including inline or newer security
-group rule types), provider defaults, unlinked or absent resources,
+Unknown expressions, unsupported checks (including inline and standalone egress
+security group rules), provider defaults, unlinked or absent resources,
 Azure-specific checks and account-wide controls are **SKIP**, not PASS.
 No Terraform evaluation, resource-instance expansion or module resolution
 occurs; source JSON with modules, count, or for_each is rejected. Direct
@@ -220,4 +220,27 @@ exit 2 and no report. The CLI's `--fail-on` gate returns exit 2 for source JSON
 when no conclusive source checks remain after filtering, rather than clearing
 the gate with all skipped results. A zero failure count is not certification
 or a full compliance result; inspect skip counts even when checks pass.
-Existing HCL, plan/state and live modes retain their existing rule behavior.
+Legacy HCL, plan/state and live rules retain their existing behavior; the
+modern ingress resource is also recognized in HCL and evaluated plan/state.
+The new ingress review is declaration-scoped, not a live connectivity check.
+
+### Modern ingress: intentionally mixed synthetic scenario
+
+The modern AWS provider resource uses `ip_protocol`, `cidr_ipv4` or
+`cidr_ipv6` instead of the legacy rule's protocol and CIDR-list fields.
+See the [Terraform provider resource reference](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/vpc_security_group_ingress_rule).
+
+```bash
+asde8 scan --cloud aws --rule aws-sg-003 --input examples/aws/modern-ingress --format json --fail-on high
+```
+
+This intentionally non-compliant, offline fixture contains five ingress
+declarations: two FAIL (IPv4 public SSH and IPv6 all protocols), two PASS
+(public HTTPS and documentation-range restricted SSH), and one SKIP (variable
+CIDR). The exit code is 1. Do not deploy the scenario. A result only tests
+internet-wide `/0` exposure of the project's listed sensitive TCP/UDP ports
+or all protocols; a narrower CIDR is not necessarily trusted. Prefix lists,
+security-group references, unknown/invalid fields and unsupported protocols
+are SKIP. This check does not resolve routing, security-group membership,
+other rules, actual access, or business authorization. It is partial evidence
+for ISM-1182, not a claim of Essential Eight maturity or ISM compliance.

@@ -92,7 +92,8 @@ class ConfigJsonTest(unittest.TestCase):
         ):
             with self.subTest(net=net, port=port):
                 row = scan(source(aws_security_group_rule={"main": {
-                    "type": "ingress", "protocol": "tcp", "cidr_blocks": [net],
+                    "type": "ingress", "protocol": "tcp",
+                    ("ipv6_cidr_blocks" if net == "::/0" else "cidr_blocks"): [net],
                     "from_port": port, "to_port": port}}), "aws-sg-003")
                 self.assertEqual(row.status, status)
 

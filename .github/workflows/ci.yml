@@ -52,3 +52,10 @@ jobs:
         run: |
           asde8 scan --engine static --cloud aws --input examples/netopspilot --fail-on high --format json > /tmp/netopspilot-scan.json
           python -c 'import json; s=json.load(open("/tmp/netopspilot-scan.json"))["summary"]; assert s["input_format"]=="terraform_config_json" and s["resources_seen"]==39 and s["passed"]==2 and s["skipped"]==11 and s["errored"]==0'
+
+      - name: Scan mixed modern ingress fixture (must fail with meaningful evidence)
+        run: |
+          rc=0
+          asde8 scan --engine static --cloud aws --rule aws-sg-003 --input examples/aws/modern-ingress --fail-on high --format json > /tmp/modern-ingress.json || rc=$?
+          test "$rc" -eq 1
+          python -c 'import json; s=json.load(open("/tmp/modern-ingress.json"))["summary"]; assert s["input_format"]=="terraform_config_json" and s["resources_seen"]==7 and s["passed"]==2 and s["failed"]==2 and s["skipped"]==1 and s["errored"]==0'

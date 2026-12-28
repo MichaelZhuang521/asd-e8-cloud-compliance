@@ -48,7 +48,7 @@ Every rule is anchored to an Essential Eight strategy and/or an ISM control.
 |---|---|---|---|---|---|
 | aws-sg-001 | Security groups do not expose sensitive ports to the internet | - | 1182, 0520 | high | static/live |
 | aws-sg-002 | Security groups do not allow unrestricted egress | - | 1182 | medium | static/live |
-| aws-sg-003 | Standalone security group rules do not expose sensitive ports | - | 1182 | high | static/live |
+| aws-sg-003 | Legacy and modern standalone ingress rules do not expose sensitive ports | - | 1182 | high | static/live |
 | aws-vpc-001 | VPC flow logs are enabled | - | 1405, 1182 | medium | static/live |
 | aws-s3-001 | S3 buckets are encrypted at rest | - | 1080 | high | static/live |
 | aws-s3-002 | S3 buckets have public access blocked | - | 0520 | critical | static/live |
@@ -79,3 +79,18 @@ Every rule is anchored to an Essential Eight strategy and/or an ISM control.
 | azure-backup-001 | Recovery Services vaults are defined | 8 | 0119 | medium | static/live |
 | azure-mfa-001 | Conditional access requires MFA for privileged accounts | 7 | 1401 | high | live |
 
+
+### Standalone AWS ingress evidence
+
+`aws-sg-003` supports literal-source IPv4/IPv6 review in both the legacy
+`aws_security_group_rule` and modern `aws_vpc_security_group_ingress_rule`
+schemas. The [AWS provider reference](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/vpc_security_group_ingress_rule)
+defines the modern single source, protocol and port-bound fields. In the
+[December 2026 ISM networking guidance](https://www.cyber.gov.au/ism/2026-12/guidelines-for-networking),
+ISM-1182 requires that traffic flows within/between network segments be limited
+to business needs. Detection of internet-wide sensitive-port or all-protocol
+ingress addresses one observable risk under this control; it does not assess
+all business requirements, traffic paths, or compensating controls. The
+Essential Eight does not map directly to this check. The synthetic mixed
+scenario in `examples/aws/modern-ingress` demonstrates pass, fail and skip
+results without connecting to AWS. No deployment is required or recommended.

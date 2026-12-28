@@ -1,0 +1,55 @@
+{
+  "variable": {
+    "admin_cidr": {
+      "type": "string"
+    }
+  },
+  "resource": {
+    "aws_vpc": {
+      "demo": {
+        "cidr_block": "10.20.0.0/16"
+      }
+    },
+    "aws_security_group": {
+      "demo": {
+        "name": "synthetic-ingress-review",
+        "vpc_id": "${aws_vpc.demo.id}"
+      }
+    },
+    "aws_vpc_security_group_ingress_rule": {
+      "public_ssh": {
+        "security_group_id": "${aws_security_group.demo.id}",
+        "cidr_ipv4": "0.0.0.0/0",
+        "ip_protocol": "tcp",
+        "from_port": 22,
+        "to_port": 22
+      },
+      "public_ipv6_all": {
+        "security_group_id": "${aws_security_group.demo.id}",
+        "cidr_ipv6": "::/0",
+        "ip_protocol": "-1"
+      },
+      "public_https": {
+        "security_group_id": "${aws_security_group.demo.id}",
+        "cidr_ipv4": "0.0.0.0/0",
+        "ip_protocol": "tcp",
+        "from_port": 443,
+        "to_port": 443
+      },
+      "restricted_admin": {
+        "security_group_id": "${aws_security_group.demo.id}",
+        "cidr_ipv4": "198.51.100.0/24",
+        "ip_protocol": "tcp",
+        "from_port": 22,
+        "to_port": 22
+      },
+      "unresolved": {
+        "security_group_id": "${aws_security_group.demo.id}",
+        "cidr_ipv4": "${var.admin_cidr}",
+        "ip_protocol": "tcp",
+        "from_port": 22,
+        "to_port": 22
+      }
+    }
+  }
+}

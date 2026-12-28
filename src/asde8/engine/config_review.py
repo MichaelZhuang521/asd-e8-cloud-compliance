@@ -6,7 +6,7 @@ unresolved source values, defaults or an absent declaration as live evidence.
 from __future__ import annotations
 
 from ..models import Resource
-from ..rules.common import SENSITIVE_PORTS
+from ..rules.aws.security_groups import review_literal_ingress
 
 
 def _reference(value, resource, attr="id"):
@@ -46,39 +46,7 @@ def _public_access(rule, ctx, resource):
 
 
 def _standalone_ingress(rule, ctx, resource):
-    a = resource.attributes
-    if a.get("type") == "egress":
-        return rule.skip(resource, "Source only: egress is outside this ingress rule")
-    if a.get("type") != "ingress":
-        return rule.skip(resource, "Source only: rule direction is unknown")
-    cidrs = []
-    for key in ("cidr_blocks", "ipv6_cidr_blocks"):
-        values = a.get(key, [])
-        if not isinstance(values, list) or any(not isinstance(v, str) for v in values):
-            return rule.skip(resource, "Source only: CIDR list is unresolved")
-        cidrs.extend(values)
-    from ipaddress import ip_network
-    try:
-        networks = [ip_network(c, strict=True) for c in cidrs]
-    except ValueError:
-        return rule.skip(resource, "Source only: CIDR is not a literal canonical network")
-    if any("/" not in value for value in cidrs):
-        return rule.skip(resource, "Source only: CIDR prefix length is missing")
-    if not networks:
-        return rule.skip(resource, "Source only: no literal CIDR sources; security group or prefix-list references not evaluated")
-    protocol = a.get("protocol")
-    if type(protocol) not in (str, int) or protocol not in ("-1", -1, "tcp", "udp", "6", "17", 6, 17):
-        return rule.skip(resource, "Source only: protocol is not an explicit supported protocol")
-    if not any(n.prefixlen == 0 for n in networks):
-        return rule.passed(resource, "Source only: declared CIDRs do not include an internet-wide prefix")
-    if protocol in ("-1", -1):
-        return rule.fail(resource, "Source only: all protocols allowed from internet-wide CIDR")
-    low, high = a.get("from_port"), a.get("to_port")
-    if type(low) is not int or type(high) is not int or not 0 <= low <= high <= 65535:
-        return rule.skip(resource, "Source only: port range is missing, invalid or unresolved")
-    if any(low <= p <= high for p in SENSITIVE_PORTS):
-        return rule.fail(resource, "Source only: internet-wide CIDR permits a sensitive port")
-    return rule.passed(resource, "Source only: literal ingress range does not include a listed sensitive port")
+    return review_literal_ingress(rule, resource)
 
 
 _HANDLERS = {"aws-vpc-001": _vpc, "aws-s3-002": _public_access,

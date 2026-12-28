@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ipaddress import ip_network
 from typing import List
 
 from ...engine.base import Rule
@@ -23,6 +24,89 @@ def _rule_open_to_sensitive(rule: dict) -> bool:
     if to_port < from_port:
         from_port, to_port = to_port, from_port
     return bool(set(range(from_port, to_port + 1)) & SENSITIVE_PORTS)
+
+
+def review_literal_ingress(rule, resource):
+    """Review a narrow declaration, never effective network reachability.
+
+    Modern standalone ingress rules and configuration-JSON legacy rules can
+    be judged only when their CIDR source and protocol/ports are explicit.
+    Unresolved, unsupported or malformed values must not become PASS.
+    """
+    attrs = resource.attributes
+    modern = resource.type == "aws_vpc_security_group_ingress_rule"
+    prefix = ("Source only: " if resource.source_format == "terraform_config_json"
+              else "Declaration only: ")
+
+    def skip(reason):
+        return rule.skip(resource, prefix + reason)
+
+    if not modern and attrs.get("type") != "ingress":
+        return skip("egress or unresolved rule direction is outside this ingress review")
+
+    if modern:
+        source_keys = ("cidr_ipv4", "cidr_ipv6", "prefix_list_id",
+                       "referenced_security_group_id")
+        sources = [k for k in source_keys if attrs.get(k) is not None]
+        if len(sources) != 1 or sources[0] not in ("cidr_ipv4", "cidr_ipv6"):
+            return skip("exactly one literal IPv4 or IPv6 CIDR source is required")
+        key = sources[0]
+        cidrs = [(attrs[key], 4 if key == "cidr_ipv4" else 6)]
+        protocol = attrs.get("ip_protocol")
+    else:
+        # Prefix-list or referenced-group contents are not evaluated by this
+        # source rule, so do not pass a rule with these additional sources.
+        if (attrs.get("prefix_list_ids") not in (None, [])
+                or attrs.get("source_security_group_id") is not None
+                or (attrs.get("self") is not None and attrs.get("self") is not False)):
+            return skip("security-group or prefix-list sources are not evaluated")
+        cidrs = []
+        for key, version in (("cidr_blocks", 4), ("ipv6_cidr_blocks", 6)):
+            values = attrs.get(key, [])
+            if not isinstance(values, list):
+                return skip("CIDR list is unresolved")
+            cidrs.extend((value, version) for value in values)
+        protocol = attrs.get("protocol")
+
+    if not cidrs:
+        return skip("no literal CIDR sources")
+    networks = []
+    for value, version in cidrs:
+        if not isinstance(value, str) or "/" not in value:
+            return skip("CIDR is missing or not a literal network")
+        try:
+            network = ip_network(value, strict=True)
+        except ValueError:
+            return skip("CIDR is not a literal canonical network")
+        if network.version != version:
+            return skip("CIDR does not match its IPv4/IPv6 source field")
+        networks.append(network)
+
+    if type(protocol) not in (str, int) or protocol not in (
+            "-1", -1, "tcp", "udp", "6", "17", 6, 17):
+        return skip("protocol is not an explicit supported protocol")
+
+    low, high = attrs.get("from_port"), attrs.get("to_port")
+    all_protocols = protocol in ("-1", -1)
+    if all_protocols:
+        # The modern resource requires these to be omitted for ip_protocol=-1.
+        if modern and (low is not None or high is not None):
+            return skip("all-protocol modern rules must omit port bounds")
+    elif type(low) is not int or type(high) is not int or not 0 <= low <= high <= 65535:
+        return skip("port range is missing, invalid or unresolved")
+
+    open_cidrs = [str(n) for n in networks if n.prefixlen == 0]
+    if not open_cidrs:
+        return rule.passed(resource, prefix + "declared CIDRs do not include an internet-wide prefix")
+    if all_protocols:
+        return rule.fail(resource, prefix + "all protocols allowed from internet-wide CIDR",
+                         cidrs=open_cidrs, protocol=str(protocol))
+    sensitive = sorted(p for p in SENSITIVE_PORTS if low <= p <= high)
+    if sensitive:
+        return rule.fail(resource, prefix + "internet-wide CIDR permits a sensitive port",
+                         cidrs=open_cidrs, protocol=str(protocol), from_port=low,
+                         to_port=high, sensitive_ports=sensitive)
+    return rule.passed(resource, prefix + "literal ingress range does not include a listed sensitive port")
 
 
 class AwsSecurityGroupOpenIngressRule(Rule):
@@ -85,10 +169,10 @@ class AwsSecurityGroupRuleOpenIngressRule(Rule):
     metadata = RuleMetadata(
         rule_id="aws-sg-003",
         title="Standalone security group rules do not expose sensitive ports",
-        description="Same check as aws-sg-001, but for resources declared as separate aws_security_group_rule blocks.",
+        description="Reviews legacy standalone and modern per-rule ingress resources for sensitive ports exposed to internet-wide CIDRs.",
         severity=Severity.HIGH,
         cloud="aws",
-        resource_types=["aws_security_group_rule"],
+        resource_types=["aws_security_group_rule", "aws_vpc_security_group_ingress_rule"],
         frameworks=refs(ism("ism-1182")),
         remediation="Restrict source CIDRs on standalone ingress rules.",
     )
@@ -103,5 +187,7 @@ class AwsSecurityGroupRuleOpenIngressRule(Rule):
                 findings.append(self.fail(rule_res, "Sensitive port exposed to the internet"))
             else:
                 findings.append(self.passed(rule_res))
+        for rule_res in ctx.by_type("aws_vpc_security_group_ingress_rule"):
+            findings.append(review_literal_ingress(self, rule_res))
         return findings
 
