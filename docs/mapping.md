@@ -47,7 +47,7 @@ Every rule is anchored to an Essential Eight strategy and/or an ISM control.
 | Rule | Check | E8 | ISM | Severity | Engine |
 |---|---|---|---|---|---|
 | aws-sg-001 | Security groups do not expose sensitive ports to the internet | - | 1182, 0520 | high | static/live |
-| aws-sg-002 | Security groups do not allow unrestricted egress | - | 1182 | medium | static/live |
+| aws-sg-002 | Inline and standalone security group rules do not allow unrestricted egress | - | 1182 | medium | static/live |
 | aws-sg-003 | Legacy and modern standalone ingress rules do not expose sensitive ports | - | 1182 | high | static/live |
 | aws-vpc-001 | VPC flow logs are enabled | - | 1405, 1182 | medium | static/live |
 | aws-s3-001 | S3 buckets are encrypted at rest | - | 1080 | high | static/live |
@@ -94,3 +94,20 @@ all business requirements, traffic paths, or compensating controls. The
 Essential Eight does not map directly to this check. The synthetic mixed
 scenario in `examples/aws/modern-ingress` demonstrates pass, fail and skip
 results without connecting to AWS. No deployment is required or recommended.
+
+### Standalone AWS egress evidence
+
+`aws-sg-002` now reviews the explicit legacy `aws_security_group_rule`
+egress and modern `aws_vpc_security_group_egress_rule` schemas.
+[Terraform provider documentation](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/vpc_security_group_egress_rule)
+defines modern destinations and the all-protocol sentinel;
+[AWS outbound traffic guidance](https://docs.aws.amazon.com/prescriptive-guidance/latest/secure-outbound-network-traffic/restricting-outbound-traffic.html)
+recommends adjusting egress to application requirements. This supports
+a narrow observable risk check under ISM-1182: all protocols explicitly
+allowed to an IPv4 or IPv6 internet-wide prefix. It does not evaluate
+cumulative permissions, routes, implicit defaults, DNS exceptions,
+business-required flows or application-layer controls. As with the
+ingress rule, it does not establish Essential Eight maturity or full
+ISM compliance. The synthetic mixed evidence fixture
+`examples/aws/modern-egress` is for offline scanning only; no deployment
+or cloud account is required.

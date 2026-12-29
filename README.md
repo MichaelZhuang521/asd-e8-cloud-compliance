@@ -197,17 +197,18 @@ ALL VPC flow logs and four S3 public access block flags), 11 skipped checks,
 zero failures and zero errors. The report is tagged
 `input_format: "terraform_config_json"`.
 
-Only three existing rules have conservative configuration JSON checks:
+Four existing rules have conservative configuration JSON checks:
 
 | Rule | Source evidence accepted |
 |---|---|
 | `aws-vpc-001` | Exact symbolic VPC ID reference and literal `ALL` traffic type |
 | `aws-s3-002` | Exact bucket reference and four explicit boolean protection flags |
+| `aws-sg-002` | Legacy `aws_security_group_rule` egress or modern `aws_vpc_security_group_egress_rule`: literal IPv4/IPv6 CIDRs and supported protocol; detects all-protocol internet-wide destinations |
 | `aws-sg-003` | Legacy `aws_security_group_rule` ingress or modern `aws_vpc_security_group_ingress_rule`: literal IPv4/IPv6 CIDRs, supported protocol and port range |
 
 These are not assertions of effective permissions or live resources.
-Unknown expressions, unsupported checks (including inline and standalone egress
-security group rules), provider defaults, unlinked or absent resources,
+Unknown expressions, unsupported checks (including inline security group
+rules in configuration JSON), provider defaults, unlinked or absent resources,
 Azure-specific checks and account-wide controls are **SKIP**, not PASS.
 No Terraform evaluation, resource-instance expansion or module resolution
 occurs; source JSON with modules, count, or for_each is rejected. Direct
@@ -220,9 +221,11 @@ exit 2 and no report. The CLI's `--fail-on` gate returns exit 2 for source JSON
 when no conclusive source checks remain after filtering, rather than clearing
 the gate with all skipped results. A zero failure count is not certification
 or a full compliance result; inspect skip counts even when checks pass.
-Legacy HCL, plan/state and live rules retain their existing behavior; the
-modern ingress resource is also recognized in HCL and evaluated plan/state.
-The new ingress review is declaration-scoped, not a live connectivity check.
+Both modern standalone rule types are also recognized in HCL and
+evaluated plan/state. In these modes, the inline egress check returns SKIP
+when inline egress evidence is absent; an explicit unrelated legacy
+egress declaration does not count as an ingress PASS. The new standalone
+reviews are declaration-scoped, not live connectivity checks.
 
 ### Modern ingress: intentionally mixed synthetic scenario
 
@@ -244,3 +247,37 @@ security-group references, unknown/invalid fields and unsupported protocols
 are SKIP. This check does not resolve routing, security-group membership,
 other rules, actual access, or business authorization. It is partial evidence
 for ISM-1182, not a claim of Essential Eight maturity or ISM compliance.
+
+### Modern egress: intentionally mixed synthetic scenario
+
+The [modern egress Terraform resource](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/vpc_security_group_egress_rule)
+uses a single destination (`cidr_ipv4`, `cidr_ipv6`, prefix list or a
+referenced security group) and `ip_protocol`. The new check identifies
+explicit IPv4/IPv6 internet-wide destinations with all protocols,
+including equivalent legacy egress declarations. For the modern
+all-protocol rule, the port bounds must be omitted. TCP/UDP port bounds
+must otherwise be literal and valid. The policy does not assess all
+traffic that business applications need.
+
+```bash
+asde8 scan --cloud aws --rule aws-sg-002 --input examples/aws/modern-egress --format json --fail-on medium
+```
+
+The fixture contains five explicit egress rules: two FAIL (all protocols to
+IPv4/IPv6 `/0`), two PASS (HTTPS alone to IPv4 `/0`, and all protocols
+to a documentation-range destination), one SKIP (variable destination).
+The security group itself is an additional SKIP because its inline egress
+and defaults are not evaluated. Exit code 1 indicates medium-or-higher
+findings. An all-SKIP source review exits 2 with the gate enabled.
+Do not deploy the intentionally unsafe fixture.
+
+PASS means only that this literal declaration does not match the
+all-protocol-to-`/0` risk pattern. A set of narrower prefixes or multiple
+rules can still collectively permit broad outbound traffic.
+Prefix-list contents, security-group membership, default rules, routing,
+other attached groups, DNS-specific behavior, and actual required
+destinations remain outside this review. Consult
+[AWS outbound traffic guidance](https://docs.aws.amazon.com/prescriptive-guidance/latest/secure-outbound-network-traffic/restricting-outbound-traffic.html)
+to determine appropriate destination/port allow lists. This provides
+limited ISM-1182 evidence, not Essential Eight maturity, live security
+assurance or complete ISM compliance.
