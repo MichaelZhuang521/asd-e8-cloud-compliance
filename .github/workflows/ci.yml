@@ -66,3 +66,10 @@ jobs:
           asde8 scan --engine static --cloud aws --rule aws-sg-002 --input examples/aws/modern-egress --fail-on medium --format json > /tmp/modern-egress.json || rc=$?
           test "$rc" -eq 1
           python -c 'import json; s=json.load(open("/tmp/modern-egress.json"))["summary"]; assert s["input_format"]=="terraform_config_json" and s["resources_seen"]==7 and s["passed"]==2 and s["failed"]==2 and s["skipped"]==2 and s["errored"]==0'
+
+      - name: Scan mixed standalone Azure NSG ingress fixture
+        run: |
+          rc=0
+          asde8 scan --engine static --cloud azure --rule azure-nsg-005 --input examples/azure/standalone-ingress --fail-on high --format json > /tmp/azure-standalone-ingress.json || rc=$?
+          test "$rc" -eq 1
+          python -c 'import json; s=json.load(open("/tmp/azure-standalone-ingress.json"))["summary"]; assert s["input_format"]=="terraform_config_json" and s["resources_seen"]==8 and s["passed"]==2 and s["failed"]==2 and s["skipped"]==2 and s["errored"]==0'

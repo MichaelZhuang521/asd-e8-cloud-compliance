@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from ..models import Resource
 from ..rules.aws.security_groups import review_literal_egress, review_literal_ingress
+from ..rules.azure.standalone_nsg import review_standalone_nsg_ingress
 
 
 def _reference(value, resource, attr="id"):
@@ -49,6 +50,10 @@ def _standalone_ingress(rule, ctx, resource):
     return review_literal_ingress(rule, resource)
 
 
+def _azure_standalone_ingress(rule, ctx, resource):
+    return review_standalone_nsg_ingress(rule, resource)
+
+
 def _standalone_egress(rule, ctx, resource):
     if resource.type == "aws_security_group":
         return rule.skip(resource, "Source only: inline egress and implicit defaults are not evaluated")
@@ -56,7 +61,8 @@ def _standalone_egress(rule, ctx, resource):
 
 
 _HANDLERS = {"aws-vpc-001": _vpc, "aws-s3-002": _public_access,
-             "aws-sg-002": _standalone_egress, "aws-sg-003": _standalone_ingress}
+             "aws-sg-002": _standalone_egress, "aws-sg-003": _standalone_ingress,
+             "azure-nsg-005": _azure_standalone_ingress}
 
 
 def evaluate_config_rule(rule, ctx):

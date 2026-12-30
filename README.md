@@ -41,7 +41,7 @@ This project bridges the two:
   uses a conservative subset of source checks.
 - **Zero-dependency static scanning.** The static engine and HCL parser use
   only the Python standard library.
-- **27 built-in rules** (15 AWS + 12 Azure) across networking, storage,
+- **28 built-in rules** (15 AWS + 13 Azure) across networking, storage,
   identity, encryption, logging and backups.
 - **Multiple outputs:** human-readable console, JSON, SARIF 2.1.0, and
   Markdown.
@@ -91,7 +91,7 @@ Summary: 0 passed, 10 failed, 0 skipped, 0 errored
 | Category | AWS | Azure |
 |---|---|---|
 | Network segmentation | VPC flow logs (`aws-vpc-001`) | Subnet → NSG association (`azure-nsg-003`) |
-| Security groups / NSGs | open ingress & egress (`aws-sg-001..003`) | sensitive ports, allow-all, flow logs (`azure-nsg-001..004`) |
+| Security groups / NSGs | open ingress & egress (`aws-sg-001..003`) | sensitive ports, allow-all, flow logs and standalone ingress (`azure-nsg-001..005`) |
 | Storage | S3 encryption, public access block, versioning | TLS 1.2, public blob access, HTTPS-only |
 | Identity | wildcard-admin policies, MFA, root account | conditional-access MFA |
 | Encryption at rest | RDS encryption, S3 encryption | Key Vault purge protection |
@@ -121,7 +121,7 @@ The full, per-rule framework mapping is in [docs/mapping.md](docs/mapping.md).
                                │
                      ┌─────────▼─────────┐
                      │    Rule engine    │
-                     │ (27 rules)        │
+                     │ (28 rules)        │
                      └─────────┬─────────┘
                                │
                      ┌─────────▼─────────┐
@@ -145,7 +145,7 @@ src/asde8/
 ├── providers/
 │   ├── static/       # HCL parser + Terraform plan/state JSON
 │   └── live/         # boto3 (AWS) + azure-mgmt (Azure)
-├── rules/            # 27 rules (aws/ + azure/)
+├── rules/            # 28 rules (aws/ + azure/)
 └── reporting/        # console / JSON / SARIF / Markdown
 examples/             # compliant + non-compliant Terraform per cloud
 tests/                # stdlib unittest suite
@@ -197,7 +197,7 @@ ALL VPC flow logs and four S3 public access block flags), 11 skipped checks,
 zero failures and zero errors. The report is tagged
 `input_format: "terraform_config_json"`.
 
-Four existing rules have conservative configuration JSON checks:
+Five rules have conservative configuration JSON checks:
 
 | Rule | Source evidence accepted |
 |---|---|
@@ -205,11 +205,12 @@ Four existing rules have conservative configuration JSON checks:
 | `aws-s3-002` | Exact bucket reference and four explicit boolean protection flags |
 | `aws-sg-002` | Legacy `aws_security_group_rule` egress or modern `aws_vpc_security_group_egress_rule`: literal IPv4/IPv6 CIDRs and supported protocol; detects all-protocol internet-wide destinations |
 | `aws-sg-003` | Legacy `aws_security_group_rule` ingress or modern `aws_vpc_security_group_ingress_rule`: literal IPv4/IPv6 CIDRs, supported protocol and port range |
+| `azure-nsg-005` | Standalone `azurerm_network_security_rule`: literal Internet/wildcard or IP prefixes, TCP/UDP/all and explicit port ranges |
 
 These are not assertions of effective permissions or live resources.
 Unknown expressions, unsupported checks (including inline security group
 rules in configuration JSON), provider defaults, unlinked or absent resources,
-Azure-specific checks and account-wide controls are **SKIP**, not PASS.
+other Azure-specific checks and account-wide controls are **SKIP**, not PASS.
 No Terraform evaluation, resource-instance expansion or module resolution
 occurs; source JSON with modules, count, or for_each is rejected. Direct
 JSON files and root directories of `.tf.json` files are supported; mixed
@@ -281,3 +282,37 @@ destinations remain outside this review. Consult
 to determine appropriate destination/port allow lists. This provides
 limited ISM-1182 evidence, not Essential Eight maturity, live security
 assurance or complete ISM compliance.
+
+### Azure standalone NSG ingress: intentionally mixed synthetic scenario
+
+AzureRM supports [`azurerm_network_security_rule`](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/network_security_rule)
+separately from inline `security_rule` blocks. `azure-nsg-005` reviews the
+standalone declarations in HCL, `.tf.json`, and evaluated plan/state JSON.
+It detects inbound Allow rules from `Internet`, `*`, IPv4 `/0`, or IPv6
+`/0` covering the project's listed sensitive TCP/UDP destination ports.
+Wildcard destination ports are included, even if the destination address
+is narrower than `*`. Valid singular and plural literal port/address fields
+are supported, along with explicit source port ranges. Service tags other
+than the literal `Internet` tag, application security group membership,
+unknown expressions, unsupported protocols, and invalid/ambiguous values
+are SKIP. Deny and outbound rules are outside the inbound check.
+
+```bash
+asde8 scan --cloud azure --rule azure-nsg-005 --input examples/azure/standalone-ingress --format json --fail-on high
+```
+
+The offline fixture yields two FAIL (Internet SSH and IPv6 wildcard
+ports), two PASS (public HTTPS and restricted management CIDRs), and two
+SKIP (variable prefix and Deny). The expected exit code is 1. **Do not
+deploy this deliberately unsafe sample.** An inline NSG check without
+inline evidence will return SKIP instead of passing a group blindly.
+
+A standalone PASS only means its literal rule lacks the tested exposure
+pattern. The check does not evaluate priority/shadowing, actual NSG
+attachment, effective routes, service-tag expansion, other network
+policies, or business requirements. See Microsoft's
+[NSG overview](https://learn.microsoft.com/en-us/azure/virtual-network/network-security-groups-overview)
+and the [December 2026 ISM networking guidance](https://www.cyber.gov.au/ism/2026-12/guidelines-for-networking).
+It provides partial ISM-1182 evidence, not Essential Eight maturity,
+effective reachability or full cloud compliance. No live Azure access or
+Terraform apply is required.

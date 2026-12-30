@@ -66,6 +66,9 @@ class AzureNsgSensitivePortsRule(Rule):
     def evaluate(self, ctx) -> List[Finding]:
         findings: List[Finding] = []
         for nsg in ctx.by_type("azurerm_network_security_group"):
+            if not nsg.attributes.get("security_rule"):
+                findings.append(self.skip(nsg, "No inline security rule evidence; no group-level assertion"))
+                continue
             bad = [
                 r
                 for r in as_list(nsg.attributes.get("security_rule"))
@@ -77,7 +80,7 @@ class AzureNsgSensitivePortsRule(Rule):
             if bad:
                 findings.append(self.fail(nsg, f"{len(bad)} rule(s) expose sensitive ports to the internet", security_rule=bad))
             else:
-                findings.append(self.passed(nsg, "No internet-exposed sensitive ports"))
+                findings.append(self.passed(nsg, "No internet-exposed sensitive ports in inline rules"))
         return findings
 
 
@@ -96,11 +99,14 @@ class AzureNsgAllowAllRule(Rule):
     def evaluate(self, ctx) -> List[Finding]:
         findings: List[Finding] = []
         for nsg in ctx.by_type("azurerm_network_security_group"):
+            if not nsg.attributes.get("security_rule"):
+                findings.append(self.skip(nsg, "No inline security rule evidence; no group-level assertion"))
+                continue
             bad = [r for r in as_list(nsg.attributes.get("security_rule")) if _is_allow_all_inbound(r)]
             if bad:
                 findings.append(self.fail(nsg, "Allow-all inbound rule from the internet", security_rule=bad))
             else:
-                findings.append(self.passed(nsg, "No allow-all inbound rule"))
+                findings.append(self.passed(nsg, "No allow-all inbound rule in inline rules"))
         return findings
 
 

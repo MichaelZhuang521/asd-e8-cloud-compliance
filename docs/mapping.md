@@ -70,6 +70,7 @@ Every rule is anchored to an Essential Eight strategy and/or an ISM control.
 | azure-nsg-002 | NSGs do not allow all inbound traffic from the internet | - | 1182 | high | static/live |
 | azure-nsg-003 | Every subnet is associated with an NSG | - | 1181 | medium | static/live |
 | azure-nsg-004 | NSG flow logs are enabled | - | 1405 | medium | static/live |
+| azure-nsg-005 | Standalone NSG ingress declarations do not allow listed sensitive ports from internet-wide sources | - | 1182 | high | static |
 | azure-storage-001 | Storage accounts require TLS 1.2 or higher | - | 1139 | high | static/live |
 | azure-storage-002 | Storage accounts disallow public blob access | - | 0520 | high | static/live |
 | azure-storage-003 | Storage accounts enforce HTTPS-only traffic | - | 1139 | medium | static/live |
@@ -111,3 +112,16 @@ ingress rule, it does not establish Essential Eight maturity or full
 ISM compliance. The synthetic mixed evidence fixture
 `examples/aws/modern-egress` is for offline scanning only; no deployment
 or cloud account is required.
+
+### Standalone Azure NSG ingress evidence
+
+`azure-nsg-005` follows the [AzureRM standalone resource schema](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/network_security_rule)
+and [Microsoft's NSG rule guidance](https://learn.microsoft.com/en-us/azure/virtual-network/network-security-groups-overview).
+It detects one observable risk under [December 2026 ISM-1182](https://www.cyber.gov.au/ism/2026-12/guidelines-for-networking):
+explicit inbound Allows permitting listed sensitive destination ports from
+internet-wide sources. The control calls for traffic flows within and
+between segments to be limited to business needs; this scanner cannot
+determine those needs, effective connectivity, rule precedence or
+compensating controls. There is no direct Essential Eight mapping. Only
+standalone, literal declarations are assessed by this rule. It is static
+only, not an Azure deployment, live assessment, or full ISM certification.

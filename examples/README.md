@@ -28,3 +28,13 @@ terraform show -json tfplan > plan.json
 asde8 scan --engine static --input plan.json
 ```
 
+
+## Standalone Azure NSG source fixture
+
+```bash
+asde8 scan --cloud azure --rule azure-nsg-005 --input examples/azure/standalone-ingress --format json --fail-on high
+```
+
+This is an offline, mixed synthetic fixture (2 PASS, 2 FAIL, 2 SKIP; exit 1).
+It tests standalone rules, IPv4/IPv6 and the `Internet` source tag, port
+ranges, unknown source expressions and explicit Deny. Never deploy it.
