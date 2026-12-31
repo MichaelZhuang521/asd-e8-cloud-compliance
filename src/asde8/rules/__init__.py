@@ -30,7 +30,7 @@ from .azure.nsg import (
     AzureNsgSensitivePortsRule,
     AzureSubnetNsgRule,
 )
-from .azure.standalone_nsg import AzureStandaloneNsgIngressRule
+from .azure.standalone_nsg import AzureStandaloneNsgIngressRule, AzureStandaloneNsgEgressRule
 from .azure.storage import AzureStorageBlobPublicRule, AzureStorageHttpsRule, AzureStorageTlsRule
 from .azure.keyvault import AzureKeyVaultProtectionRule
 from .azure.sql import AzureSqlPublicRule, AzureSqlTlsRule
@@ -61,6 +61,7 @@ ALL_RULE_CLASSES: List[Type[Rule]] = [
     AzureSubnetNsgRule,
     AzureNsgFlowLogsRule,
     AzureStandaloneNsgIngressRule,
+    AzureStandaloneNsgEgressRule,
     AzureStorageTlsRule,
     AzureStorageBlobPublicRule,
     AzureStorageHttpsRule,

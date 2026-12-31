@@ -38,3 +38,13 @@ asde8 scan --cloud azure --rule azure-nsg-005 --input examples/azure/standalone-
 This is an offline, mixed synthetic fixture (2 PASS, 2 FAIL, 2 SKIP; exit 1).
 It tests standalone rules, IPv4/IPv6 and the `Internet` source tag, port
 ranges, unknown source expressions and explicit Deny. Never deploy it.
+
+## Standalone Azure NSG egress fixture
+
+```bash
+asde8 scan --cloud azure --rule azure-nsg-006 --input examples/azure/standalone-egress --format json --fail-on medium
+```
+
+Mixed synthetic declaration evidence: 2 PASS, 2 FAIL, 2 SKIP (exit 1).
+Includes Internet service tag, IPv6 /0, restricted destinations/ports,
+unknown expression and explicit Deny. Never deploy it.

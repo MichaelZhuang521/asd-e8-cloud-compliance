@@ -71,6 +71,7 @@ Every rule is anchored to an Essential Eight strategy and/or an ISM control.
 | azure-nsg-003 | Every subnet is associated with an NSG | - | 1181 | medium | static/live |
 | azure-nsg-004 | NSG flow logs are enabled | - | 1405 | medium | static/live |
 | azure-nsg-005 | Standalone NSG ingress declarations do not allow listed sensitive ports from internet-wide sources | - | 1182 | high | static |
+| azure-nsg-006 | Standalone NSG outbound declarations do not allow all protocols and ports to internet-wide destinations | - | 1182 | medium | static |
 | azure-storage-001 | Storage accounts require TLS 1.2 or higher | - | 1139 | high | static/live |
 | azure-storage-002 | Storage accounts disallow public blob access | - | 0520 | high | static/live |
 | azure-storage-003 | Storage accounts enforce HTTPS-only traffic | - | 1139 | medium | static/live |
@@ -125,3 +126,12 @@ determine those needs, effective connectivity, rule precedence or
 compensating controls. There is no direct Essential Eight mapping. Only
 standalone, literal declarations are assessed by this rule. It is static
 only, not an Azure deployment, live assessment, or full ISM certification.
+
+### Standalone Azure NSG egress evidence
+
+`azure-nsg-006` targets one observable risk under [ISM-1182, December 2026](https://www.cyber.gov.au/ism/2026-12/guidelines-for-networking):
+an explicitly unrestricted outbound Allow declaration. The [AzureRM schema](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/network_security_rule)
+defines singular/plural address and port fields; Microsoft documents [default
+outbound allowances and NSG evaluation](https://learn.microsoft.com/en-us/azure/virtual-network/network-security-group-how-it-works).
+The scan is not a review of default rules, effective priority, business needs,
+or other compensating controls. No direct Essential Eight mapping applies.

@@ -120,3 +120,57 @@ class AzureStandaloneNsgIngressRule(Rule):
     def evaluate(self, ctx) -> List[Finding]:
         return [review_standalone_nsg_ingress(self, resource)
                 for resource in ctx.by_type("azurerm_network_security_rule")]
+
+
+def _covers_all_ports(ranges):
+    """Check one declaration's union without expanding 65,536 ports."""
+    end = -1
+    for low, high in sorted(ranges):
+        if low > end + 1:
+            return False
+        end = max(end, high)
+    return end == 65535
+
+
+def review_standalone_nsg_egress(rule, resource):
+    """Identify explicit all-protocol/all-port egress, not effective policy."""
+    attrs = resource.attributes
+    scope = ("Source only: " if resource.source_format == "terraform_config_json"
+             else "Declaration only: ")
+
+    if attrs.get("direction") != "Outbound" or attrs.get("access") != "Allow":
+        return rule.skip(resource, scope + "not an explicit outbound Allow rule")
+    protocol = attrs.get("protocol")
+    if protocol not in ("Tcp", "Udp", "*"):
+        return rule.skip(resource, scope + "protocol is not a supported explicit TCP/UDP/all value")
+    sources = _address_prefixes(attrs, "source")
+    destinations = _address_prefixes(attrs, "destination")
+    source_ports = _port_ranges(attrs, "source")
+    destination_ports = _port_ranges(attrs, "destination")
+    if any(v is None for v in (sources, destinations, source_ports, destination_ports)):
+        return rule.skip(resource, scope + "address/port fields are unresolved, invalid or unsupported")
+    internet = [d for d in destinations if d.lower() in ("*", "internet", "0.0.0.0/0", "::/0")]
+    if (internet and protocol == "*"
+            and _covers_all_ports(source_ports) and _covers_all_ports(destination_ports)):
+        return rule.fail(resource, scope + "internet-wide destination permits all protocols and ports",
+                         destinations=internet, protocol=protocol,
+                         source_port_ranges=source_ports, destination_port_ranges=destination_ports)
+    return rule.passed(resource, scope + "literal rule does not match the unrestricted egress pattern")
+
+
+class AzureStandaloneNsgEgressRule(Rule):
+    metadata = RuleMetadata(
+        rule_id="azure-nsg-006",
+        title="Standalone NSG rules do not allow unrestricted internet-wide egress",
+        description="Offline review of explicit all-protocol, all-port outbound Allow declarations.",
+        severity=Severity.MEDIUM,
+        cloud="azure",
+        resource_types=["azurerm_network_security_rule"],
+        frameworks=refs(ism("ism-1182")),
+        engines=["static"],
+        remediation="Limit custom outbound permissions to approved destinations and ports; review effective rules, default outbound permissions and firewall controls.",
+    )
+
+    def evaluate(self, ctx) -> List[Finding]:
+        return [review_standalone_nsg_egress(self, resource)
+                for resource in ctx.by_type("azurerm_network_security_rule")]

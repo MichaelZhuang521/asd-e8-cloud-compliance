@@ -41,7 +41,7 @@ This project bridges the two:
   uses a conservative subset of source checks.
 - **Zero-dependency static scanning.** The static engine and HCL parser use
   only the Python standard library.
-- **28 built-in rules** (15 AWS + 13 Azure) across networking, storage,
+- **29 built-in rules** (15 AWS + 14 Azure) across networking, storage,
   identity, encryption, logging and backups.
 - **Multiple outputs:** human-readable console, JSON, SARIF 2.1.0, and
   Markdown.
@@ -91,7 +91,7 @@ Summary: 0 passed, 10 failed, 0 skipped, 0 errored
 | Category | AWS | Azure |
 |---|---|---|
 | Network segmentation | VPC flow logs (`aws-vpc-001`) | Subnet → NSG association (`azure-nsg-003`) |
-| Security groups / NSGs | open ingress & egress (`aws-sg-001..003`) | sensitive ports, allow-all, flow logs and standalone ingress (`azure-nsg-001..005`) |
+| Security groups / NSGs | open ingress & egress (`aws-sg-001..003`) | sensitive ports, allow-all, flow logs and standalone ingress/egress (`azure-nsg-001..006`) |
 | Storage | S3 encryption, public access block, versioning | TLS 1.2, public blob access, HTTPS-only |
 | Identity | wildcard-admin policies, MFA, root account | conditional-access MFA |
 | Encryption at rest | RDS encryption, S3 encryption | Key Vault purge protection |
@@ -121,7 +121,7 @@ The full, per-rule framework mapping is in [docs/mapping.md](docs/mapping.md).
                                │
                      ┌─────────▼─────────┐
                      │    Rule engine    │
-                     │ (28 rules)        │
+                     │ (29 rules)        │
                      └─────────┬─────────┘
                                │
                      ┌─────────▼─────────┐
@@ -145,7 +145,7 @@ src/asde8/
 ├── providers/
 │   ├── static/       # HCL parser + Terraform plan/state JSON
 │   └── live/         # boto3 (AWS) + azure-mgmt (Azure)
-├── rules/            # 28 rules (aws/ + azure/)
+├── rules/            # 29 rules (aws/ + azure/)
 └── reporting/        # console / JSON / SARIF / Markdown
 examples/             # compliant + non-compliant Terraform per cloud
 tests/                # stdlib unittest suite
@@ -197,7 +197,7 @@ ALL VPC flow logs and four S3 public access block flags), 11 skipped checks,
 zero failures and zero errors. The report is tagged
 `input_format: "terraform_config_json"`.
 
-Five rules have conservative configuration JSON checks:
+Six rules have conservative configuration JSON checks:
 
 | Rule | Source evidence accepted |
 |---|---|
@@ -206,6 +206,7 @@ Five rules have conservative configuration JSON checks:
 | `aws-sg-002` | Legacy `aws_security_group_rule` egress or modern `aws_vpc_security_group_egress_rule`: literal IPv4/IPv6 CIDRs and supported protocol; detects all-protocol internet-wide destinations |
 | `aws-sg-003` | Legacy `aws_security_group_rule` ingress or modern `aws_vpc_security_group_ingress_rule`: literal IPv4/IPv6 CIDRs, supported protocol and port range |
 | `azure-nsg-005` | Standalone `azurerm_network_security_rule`: literal Internet/wildcard or IP prefixes, TCP/UDP/all and explicit port ranges |
+| `azure-nsg-006` | Standalone outbound Allow: explicit all-protocol, all-port egress to Internet/wildcard or IPv4/IPv6 /0 |
 
 These are not assertions of effective permissions or live resources.
 Unknown expressions, unsupported checks (including inline security group
@@ -316,3 +317,30 @@ and the [December 2026 ISM networking guidance](https://www.cyber.gov.au/ism/202
 It provides partial ISM-1182 evidence, not Essential Eight maturity,
 effective reachability or full cloud compliance. No live Azure access or
 Terraform apply is required.
+
+### Azure standalone NSG egress: synthetic offline review
+
+`azure-nsg-006` reviews explicit standalone outbound Allow declarations in
+HCL, source JSON and evaluated plan/state. A FAIL requires protocol `*`,
+all source and destination ports (including a complete union of literal port
+ranges), and an internet-wide destination (`Internet`, `*`, IPv4 or IPv6
+/0). A PASS means only that the individual literal declaration does not
+match this pattern. Restricted destinations or ports may still be excessive
+for the business need. Deny and inbound declarations, unresolved expressions,
+unsupported service tags/ASGs, or invalid values are SKIP.
+
+```bash
+asde8 scan --cloud azure --rule azure-nsg-006 --input examples/azure/standalone-egress --format json --fail-on medium
+```
+
+Expected offline results: 2 FAIL, 2 PASS, 2 SKIP, zero errors; exit 1.
+Do not deploy the intentionally unsafe fixture. The check does not assess
+inline NSG rules, Azure's default AllowInternetOutBound rule, combined
+declarations, rule priority, effective connectivity, routes, attachment or
+business authorization. Azure implicitly permits internet outbound traffic
+unless overridden by suitable controls, so a PASS here is **not** evidence of
+egress restriction in production. See [Microsoft NSG filtering](https://learn.microsoft.com/en-us/azure/virtual-network/network-security-group-how-it-works),
+[AzureRM resource schema](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/network_security_rule)
+and [December 2026 ISM networking guidance](https://www.cyber.gov.au/ism/2026-12/guidelines-for-networking).
+The rule provides partial ISM-1182 declaration evidence only, not an
+Essential Eight maturity or full ISM assessment.
