@@ -68,7 +68,7 @@ Every rule is anchored to an Essential Eight strategy and/or an ISM control.
 |---|---|---|---|---|---|
 | azure-nsg-001 | NSGs do not expose sensitive ports to the internet | - | 1182, 0520 | high | static/live |
 | azure-nsg-002 | NSGs do not allow all inbound traffic from the internet | - | 1182 | high | static/live |
-| azure-nsg-003 | Every subnet is associated with an NSG | - | 1181 | medium | static/live |
+| azure-nsg-003 | Exact workload subnet-to-NSG association evidence | - | 1181 | medium | static |
 | azure-nsg-004 | NSG flow logs are enabled | - | 1405 | medium | static/live |
 | azure-nsg-005 | Standalone NSG ingress declarations do not allow listed sensitive ports from internet-wide sources | - | 1182 | high | static |
 | azure-nsg-006 | Standalone NSG outbound declarations do not allow all protocols and ports to internet-wide destinations | - | 1182 | medium | static |
@@ -135,3 +135,16 @@ defines singular/plural address and port fields; Microsoft documents [default
 outbound allowances and NSG evaluation](https://learn.microsoft.com/en-us/azure/virtual-network/network-security-group-how-it-works).
 The scan is not a review of default rules, effective priority, business needs,
 or other compensating controls. No direct Essential Eight mapping applies.
+
+
+### Azure subnet association evidence
+
+The [December 2026 ISM networking guidance](https://www.cyber.gov.au/ism/2026-12/guidelines-for-networking)
+requires zoning based on criticality under ISM-1181. The [AzureRM association
+schema](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/subnet_network_security_group_association)
+allows a subnet ID to be linked to an NSG ID. `azure-nsg-003` checks only an
+unambiguous standalone declaration linking a supplied subnet and NSG; unknown
+or omitted evidence is SKIP. Azure's [GatewaySubnet exception](https://learn.microsoft.com/en-us/azure/vpn-gateway/vpn-gateway-howto-vnet-vnet-resource-manager-portal)
+is excluded from the workload check. This neither evaluates effective NSG
+rule policy nor establishes business-critical network zone segregation. There
+is no direct Essential Eight maturity mapping.

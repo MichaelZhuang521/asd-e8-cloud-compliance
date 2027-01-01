@@ -197,7 +197,7 @@ ALL VPC flow logs and four S3 public access block flags), 11 skipped checks,
 zero failures and zero errors. The report is tagged
 `input_format: "terraform_config_json"`.
 
-Six rules have conservative configuration JSON checks:
+Seven rules have conservative configuration JSON checks:
 
 | Rule | Source evidence accepted |
 |---|---|
@@ -205,6 +205,7 @@ Six rules have conservative configuration JSON checks:
 | `aws-s3-002` | Exact bucket reference and four explicit boolean protection flags |
 | `aws-sg-002` | Legacy `aws_security_group_rule` egress or modern `aws_vpc_security_group_egress_rule`: literal IPv4/IPv6 CIDRs and supported protocol; detects all-protocol internet-wide destinations |
 | `aws-sg-003` | Legacy `aws_security_group_rule` ingress or modern `aws_vpc_security_group_ingress_rule`: literal IPv4/IPv6 CIDRs, supported protocol and port range |
+| `azure-nsg-003` | One exact subnet-to-NSG resource association with both declarations present |
 | `azure-nsg-005` | Standalone `azurerm_network_security_rule`: literal Internet/wildcard or IP prefixes, TCP/UDP/all and explicit port ranges |
 | `azure-nsg-006` | Standalone outbound Allow: explicit all-protocol, all-port egress to Internet/wildcard or IPv4/IPv6 /0 |
 
@@ -344,3 +345,37 @@ egress restriction in production. See [Microsoft NSG filtering](https://learn.mi
 and [December 2026 ISM networking guidance](https://www.cyber.gov.au/ism/2026-12/guidelines-for-networking).
 The rule provides partial ISM-1182 declaration evidence only, not an
 Essential Eight maturity or full ISM assessment.
+
+
+### Azure subnet-to-NSG association evidence
+
+`azure-nsg-003` checks standalone subnet-to-NSG links without guessing from
+resource names. In Terraform source JSON it requires exact symbolic ID
+references to both supplied declarations. In supported HCL it accepts exact
+resource ID references, and in evaluated plan/state it also matches complete,
+case-insensitive Azure resource IDs. Missing, unresolved, external, duplicate
+or unexpanded associations are SKIP, not evidence of a missing or configured
+live association. Azure's reserved `GatewaySubnet` is SKIP because NSGs are
+unsupported there.
+
+```bash
+asde8 scan --cloud azure --rule azure-nsg-003 --input examples/azure/subnet-associations --format json --fail-on medium
+```
+
+The deliberately mixed synthetic fixture yields one PASS (explicit workload
+association) and four SKIP (absent link, GatewaySubnet, unknown external
+target, duplicate declarations). It must not be deployed. Exit 0 only reflects
+a conclusive declaration check, not a complete segmentation assessment.
+Review all skips before approving infrastructure.
+
+This revision changes the former absence-as-FAIL behavior to SKIP because a
+partial Terraform input cannot establish that an association is absent from
+Azure. Standalone subnet and association resources only are supported; inline
+subnets, provider-level defaults, effective NSG rules, external state,
+routing and cloud service-specific controls remain outside scope. It is a
+static-only rule; the current live provider does not supply subnet link
+evidence. See [AzureRM association resource](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/subnet_network_security_group_association),
+[Azure VPN gateway subnet guidance](https://learn.microsoft.com/en-us/azure/vpn-gateway/vpn-gateway-howto-vnet-vnet-resource-manager-portal)
+and [December 2026 ISM networking guidance](https://www.cyber.gov.au/ism/2026-12/guidelines-for-networking).
+The result is partial ISM-1181 evidence, not Essential Eight maturity or
+proof that workloads have been segmented according to their criticality.

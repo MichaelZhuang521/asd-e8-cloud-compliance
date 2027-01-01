@@ -48,3 +48,14 @@ asde8 scan --cloud azure --rule azure-nsg-006 --input examples/azure/standalone-
 Mixed synthetic declaration evidence: 2 PASS, 2 FAIL, 2 SKIP (exit 1).
 Includes Internet service tag, IPv6 /0, restricted destinations/ports,
 unknown expression and explicit Deny. Never deploy it.
+
+
+## Azure subnet association fixture
+
+```bash
+asde8 scan --cloud azure --rule azure-nsg-003 --input examples/azure/subnet-associations --format json --fail-on medium
+```
+
+One exact workload association (PASS), four SKIP: missing association,
+GatewaySubnet, external target and duplicate declarations. Offline synthetic
+review only; never deploy this intentionally mixed fixture.

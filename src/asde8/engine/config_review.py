@@ -6,6 +6,7 @@ unresolved source values, defaults or an absent declaration as live evidence.
 from __future__ import annotations
 
 from ..models import Resource
+from ..rules.azure.subnet_association import review_subnet_nsg_association
 from ..rules.aws.security_groups import review_literal_egress, review_literal_ingress
 from ..rules.azure.standalone_nsg import review_standalone_nsg_ingress, review_standalone_nsg_egress
 
@@ -66,6 +67,7 @@ def _standalone_egress(rule, ctx, resource):
 
 _HANDLERS = {"aws-vpc-001": _vpc, "aws-s3-002": _public_access,
              "aws-sg-002": _standalone_egress, "aws-sg-003": _standalone_ingress,
+             "azure-nsg-003": review_subnet_nsg_association,
              "azure-nsg-005": _azure_standalone_ingress, "azure-nsg-006": _azure_standalone_egress}
 
 

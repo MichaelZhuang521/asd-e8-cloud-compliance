@@ -8,6 +8,7 @@ from ...engine.base import Rule
 from ...framework import ism, refs
 from ...models import Finding, RuleMetadata, Severity
 from ..common import as_list, expand_port_spec, intersects_sensitive, is_open_cidr, ref_matches
+from .subnet_association import review_subnet_nsg_association
 
 
 def _sources(rule: dict) -> List[str]:
@@ -113,26 +114,19 @@ class AzureNsgAllowAllRule(Rule):
 class AzureSubnetNsgRule(Rule):
     metadata = RuleMetadata(
         rule_id="azure-nsg-003",
-        title="Every subnet is associated with a network security group",
-        description="Subnets must be protected by an NSG for network segmentation (ISM-1181).",
+        title="Workload subnet NSG association evidence",
+        description="Review explicit subnet-to-NSG links as partial network segmentation evidence (ISM-1181).",
         severity=Severity.MEDIUM,
         cloud="azure",
         resource_types=["azurerm_subnet"],
         frameworks=refs(ism("ism-1181")),
-        remediation="Associate an NSG with every subnet via azurerm_subnet_network_security_group_association.",
+        engines=["static"],
+        remediation="For applicable workload subnets, establish an appropriate NSG association and verify effective policy; review service-specific exceptions.",
     )
 
     def evaluate(self, ctx) -> List[Finding]:
-        findings: List[Finding] = []
-        subnets = ctx.by_type("azurerm_subnet")
-        assocs = ctx.by_type("azurerm_subnet_network_security_group_association")
-        for subnet in subnets:
-            matched = [a for a in assocs if ref_matches(a.attributes.get("subnet_id"), subnet, ("id",))]
-            if matched:
-                findings.append(self.passed(subnet, "NSG associated"))
-            else:
-                findings.append(self.fail(subnet, "Subnet has no NSG association"))
-        return findings
+        return [review_subnet_nsg_association(self, ctx, subnet)
+                for subnet in ctx.by_type("azurerm_subnet")]
 
 
 class AzureNsgFlowLogsRule(Rule):

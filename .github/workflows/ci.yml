@@ -80,3 +80,8 @@ jobs:
           asde8 scan --engine static --cloud azure --rule azure-nsg-006 --input examples/azure/standalone-egress --fail-on medium --format json > /tmp/azure-standalone-egress.json || rc=$?
           test "$rc" -eq 1
           python -c 'import json; s=json.load(open("/tmp/azure-standalone-egress.json"))["summary"]; assert s["input_format"]=="terraform_config_json" and s["resources_seen"]==8 and s["passed"]==2 and s["failed"]==2 and s["skipped"]==2 and s["errored"]==0'
+
+      - name: Scan Azure subnet association evidence
+        run: |
+          asde8 scan --engine static --cloud azure --rule azure-nsg-003 --input examples/azure/subnet-associations --fail-on medium --format json > /tmp/azure-subnet-associations.json
+          python -c 'import json; s=json.load(open("/tmp/azure-subnet-associations.json"))["summary"]; assert s["input_format"]=="terraform_config_json" and s["resources_seen"]==12 and s["passed"]==1 and s["failed"]==0 and s["skipped"]==4 and s["errored"]==0'

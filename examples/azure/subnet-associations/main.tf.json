@@ -1,0 +1,92 @@
+{
+  "variable": {
+    "external_nsg_id": {
+      "type": "string"
+    }
+  },
+  "resource": {
+    "azurerm_resource_group": {
+      "demo": {
+        "name": "rg-segmentation-example",
+        "location": "Australia East"
+      }
+    },
+    "azurerm_virtual_network": {
+      "demo": {
+        "name": "vnet-demo",
+        "resource_group_name": "${azurerm_resource_group.demo.name}",
+        "location": "${azurerm_resource_group.demo.location}",
+        "address_space": [
+          "10.10.0.0/16"
+        ]
+      }
+    },
+    "azurerm_subnet": {
+      "app": {
+        "name": "app",
+        "resource_group_name": "${azurerm_resource_group.demo.name}",
+        "virtual_network_name": "${azurerm_virtual_network.demo.name}",
+        "address_prefixes": [
+          "10.10.1.0/24"
+        ]
+      },
+      "db": {
+        "name": "db",
+        "resource_group_name": "${azurerm_resource_group.demo.name}",
+        "virtual_network_name": "${azurerm_virtual_network.demo.name}",
+        "address_prefixes": [
+          "10.10.2.0/24"
+        ]
+      },
+      "gateway": {
+        "name": "GatewaySubnet",
+        "resource_group_name": "${azurerm_resource_group.demo.name}",
+        "virtual_network_name": "${azurerm_virtual_network.demo.name}",
+        "address_prefixes": [
+          "10.10.3.0/27"
+        ]
+      },
+      "external": {
+        "name": "external",
+        "resource_group_name": "${azurerm_resource_group.demo.name}",
+        "virtual_network_name": "${azurerm_virtual_network.demo.name}",
+        "address_prefixes": [
+          "10.10.4.0/24"
+        ]
+      },
+      "ambiguous": {
+        "name": "ambiguous",
+        "resource_group_name": "${azurerm_resource_group.demo.name}",
+        "virtual_network_name": "${azurerm_virtual_network.demo.name}",
+        "address_prefixes": [
+          "10.10.5.0/24"
+        ]
+      }
+    },
+    "azurerm_network_security_group": {
+      "app": {
+        "name": "nsg-app",
+        "resource_group_name": "${azurerm_resource_group.demo.name}",
+        "location": "${azurerm_resource_group.demo.location}"
+      }
+    },
+    "azurerm_subnet_network_security_group_association": {
+      "app": {
+        "subnet_id": "${azurerm_subnet.app.id}",
+        "network_security_group_id": "${azurerm_network_security_group.app.id}"
+      },
+      "external": {
+        "subnet_id": "${azurerm_subnet.external.id}",
+        "network_security_group_id": "${var.external_nsg_id}"
+      },
+      "conflict1": {
+        "subnet_id": "${azurerm_subnet.ambiguous.id}",
+        "network_security_group_id": "${azurerm_network_security_group.app.id}"
+      },
+      "conflict2": {
+        "subnet_id": "${azurerm_subnet.ambiguous.id}",
+        "network_security_group_id": "${var.external_nsg_id}"
+      }
+    }
+  }
+}
