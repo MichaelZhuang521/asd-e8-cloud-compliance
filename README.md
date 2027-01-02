@@ -90,13 +90,13 @@ Summary: 0 passed, 10 failed, 0 skipped, 0 errored
 
 | Category | AWS | Azure |
 |---|---|---|
-| Network segmentation | VPC flow logs (`aws-vpc-001`) | Subnet → NSG association (`azure-nsg-003`) |
+| Network segmentation | - | Subnet → NSG association (`azure-nsg-003`) |
 | Security groups / NSGs | open ingress & egress (`aws-sg-001..003`) | sensitive ports, allow-all, flow logs and standalone ingress/egress (`azure-nsg-001..006`) |
 | Storage | S3 encryption, public access block, versioning | TLS 1.2, public blob access, HTTPS-only |
 | Identity | wildcard-admin policies, MFA, root account | conditional-access MFA |
 | Encryption at rest | RDS encryption, S3 encryption | Key Vault purge protection |
 | TLS | HTTPS/TLS listener policies | storage & SQL TLS 1.2 |
-| Logging | CloudTrail multi-region + validation | NSG flow logs |
+| Logging | CloudTrail multi-region + validation; VPC flow-log declarations (`aws-vpc-001`) | NSG flow logs |
 | Backups | AWS Backup plans | Recovery Services vaults |
 
 The full, per-rule framework mapping is in [docs/mapping.md](docs/mapping.md).

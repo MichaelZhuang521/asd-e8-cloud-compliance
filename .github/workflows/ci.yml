@@ -85,3 +85,10 @@ jobs:
         run: |
           asde8 scan --engine static --cloud azure --rule azure-nsg-003 --input examples/azure/subnet-associations --fail-on medium --format json > /tmp/azure-subnet-associations.json
           python -c 'import json; s=json.load(open("/tmp/azure-subnet-associations.json"))["summary"]; assert s["input_format"]=="terraform_config_json" and s["resources_seen"]==12 and s["passed"]==1 and s["failed"]==0 and s["skipped"]==4 and s["errored"]==0'
+
+      - name: Scan mixed VPC flow-log evidence
+        run: |
+          rc=0
+          asde8 scan --cloud aws --rule aws-vpc-001 --input examples/aws/vpc-flow-log-evidence --format json --fail-on medium > /tmp/vpc-flow-log-evidence.json || rc=$?
+          test "$rc" -eq 1
+          python -c 'import json; s=json.load(open("/tmp/vpc-flow-log-evidence.json"))["summary"]; assert s["resources_seen"]==7 and s["passed"]==1 and s["failed"]==1 and s["skipped"]==2 and s["errored"]==0'

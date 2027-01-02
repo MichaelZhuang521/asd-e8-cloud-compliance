@@ -1,0 +1,15 @@
+{
+  "resource": {
+    "aws_vpc": {
+      "all": {"cidr_block": "10.10.0.0/16"},
+      "partial": {"cidr_block": "10.20.0.0/16"},
+      "unknown": {"cidr_block": "10.30.0.0/16"},
+      "unlinked": {"cidr_block": "10.40.0.0/16"}
+    },
+    "aws_flow_log": {
+      "all": {"vpc_id": "${aws_vpc.all.id}", "traffic_type": "ALL"},
+      "partial": {"vpc_id": "${aws_vpc.partial.id}", "traffic_type": "REJECT"},
+      "unknown": {"vpc_id": "${aws_vpc.unknown.id}", "traffic_type": "${var.traffic_type}"}
+    }
+  }
+}

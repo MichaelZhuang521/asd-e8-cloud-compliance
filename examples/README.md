@@ -59,3 +59,13 @@ asde8 scan --cloud azure --rule azure-nsg-003 --input examples/azure/subnet-asso
 One exact workload association (PASS), four SKIP: missing association,
 GatewaySubnet, external target and duplicate declarations. Offline synthetic
 review only; never deploy this intentionally mixed fixture.
+
+## VPC flow-log evidence fixture
+
+```bash
+asde8 scan --cloud aws --rule aws-vpc-001 --input examples/aws/vpc-flow-log-evidence --format json --fail-on medium
+```
+
+Four synthetic VPCs: exact ALL (PASS), REJECT-only (FAIL), unresolved
+traffic type (SKIP), and no exact linked declaration (SKIP). Expected exit 1.
+This fixture is deliberately incomplete source evidence; never deploy it.

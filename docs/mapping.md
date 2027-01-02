@@ -49,7 +49,7 @@ Every rule is anchored to an Essential Eight strategy and/or an ISM control.
 | aws-sg-001 | Security groups do not expose sensitive ports to the internet | - | 1182, 0520 | high | static/live |
 | aws-sg-002 | Inline and standalone security group rules do not allow unrestricted egress | - | 1182 | medium | static/live |
 | aws-sg-003 | Legacy and modern standalone ingress rules do not expose sensitive ports | - | 1182 | high | static/live |
-| aws-vpc-001 | VPC flow logs are enabled | - | 1405, 1182 | medium | static/live |
+| aws-vpc-001 | Exact VPC flow-log declaration with ALL traffic | - | 1405 | medium | static |
 | aws-s3-001 | S3 buckets are encrypted at rest | - | 1080 | high | static/live |
 | aws-s3-002 | S3 buckets have public access blocked | - | 0520 | critical | static/live |
 | aws-s3-003 | S3 buckets have versioning enabled | 8 | 0119 | medium | static/live |
@@ -148,3 +148,18 @@ or omitted evidence is SKIP. Azure's [GatewaySubnet exception](https://learn.mic
 is excluded from the workload check. This neither evaluates effective NSG
 rule policy nor establishes business-critical network zone segregation. There
 is no direct Essential Eight maturity mapping.
+
+### VPC flow-log declaration evidence
+
+The [December 2026 ISM security assurance guidance](https://www.cyber.gov.au/ism/2026-12/guidelines-for-security-assurance)
+describes ISM-1405 as a centralised event logging facility; an AWS flow-log
+declaration is only partial configuration evidence, not proof of centralised
+delivery. [AWS flow log basics](https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-basics.html)
+distinguish accepted, rejected and all traffic; the [Terraform resource schema](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/flow_log)
+distinguishes VPC-wide logs from subnet, ENI and transit gateway logs.
+The rule requires a single explicit ALL declaration targeting the exact VPC.
+It does not aggregate separate ACCEPT and REJECT declarations or infer that a
+missing declaration means no external log. It does not assess actual log
+delivery, destination security, retention, centralised processing, effective
+access controls, or Essential Eight maturity. The live provider does not
+collect VPC flow logs; the rule is static only.
